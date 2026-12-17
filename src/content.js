@@ -110,15 +110,15 @@
       <div class="tabs" role="tablist" aria-label="Inspector views">
         <button class="tab json-tab" type="button" role="tab" aria-selected="true">JSON</button>
         <button class="tab pinned-tab" type="button" role="tab" aria-selected="false">Pinned<span class="count"></span></button>
-        <button class="tab snapshot-tab" type="button" role="tab" aria-selected="false">Load snapshot</button>
+        <button class="tab snapshot-tab" type="button" role="tab" aria-selected="false">Load template</button>
         <label class="search-wrap"><input class="search" type="search" placeholder="Search keys and values…" aria-label="Search JSON"></label>
       </div>
       <div class="status" role="status"></div>
       <div class="view"></div>
       <div class="snapshot-view" hidden>
-        <p>Choose a snapshot or template JSON file. It stays in this browser and is not uploaded to a server.</p>
+        <p>Choose a regular form template or diagnostic snapshot JSON file. It stays in this browser and is not uploaded to a server.</p>
         <p>Open the form builder in development mode before loading. This replaces the current template and may discard unsaved changes.</p>
-        <label for="snapshot-file">Snapshot JSON file</label>
+        <label for="snapshot-file">Form template or snapshot JSON file</label>
         <input id="snapshot-file" type="file" accept=".json,application/json">
         <button class="snapshot-load" type="button">Load into form builder</button>
         <p class="snapshot-error" role="alert"></p>
@@ -485,7 +485,7 @@
       await setBuilderTemplate(JSON.stringify(template));
       snapshotSuccess.textContent = "Template loaded into the form builder.";
     } catch (error) {
-      snapshotError.textContent = `Could not load snapshot: ${error.message}`;
+      snapshotError.textContent = `Could not load file: ${error.message}`;
     } finally {
       snapshotLoad.disabled = false;
     }

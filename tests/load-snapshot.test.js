@@ -57,13 +57,36 @@ test("loads a snapshot's template as a JSON string into the current builder", as
   assert.equal(ui.element(".snapshot-load").disabled, false);
 });
 
+test("loads a regular exported form template without losing its fields", async () => {
+  let received;
+  const ui = setup({ async setTemplate(value) { received = value; } });
+  const template = {
+    groups: {
+      start: { name: "Start", elements: [], nextAction: "review" },
+      review: { name: "Review", elements: [], nextAction: "end" },
+      end: { name: "End", elements: [] },
+    },
+    layout: [],
+    titleEn: "My test form",
+    titleFr: "",
+    elements: [],
+    confirmation: { descriptionEn: "", descriptionFr: "" },
+    groupsLayout: [],
+    schemaVersion: 2,
+    lastGeneratedElementId: 0,
+  };
+  await ui.load(JSON.stringify(template));
+  assert.deepEqual(JSON.parse(received), template);
+  assert.equal(ui.element(".snapshot-success").textContent, "Template loaded into the form builder.");
+});
+
 test("accepts a template directly and surfaces store failures", async () => {
   let received;
   const ui = setup({ async setTemplate(value) { received = value; throw new Error("Store failed"); } });
   const template = { elements: [], layout: [] };
   await ui.load(JSON.stringify(template));
   assert.deepEqual(JSON.parse(received), template);
-  assert.equal(ui.element(".snapshot-error").textContent, "Could not load snapshot: Store failed");
+  assert.equal(ui.element(".snapshot-error").textContent, "Could not load file: Store failed");
   assert.equal(ui.element(".snapshot-load").disabled, false);
 });
 
