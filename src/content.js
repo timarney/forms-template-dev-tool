@@ -51,6 +51,15 @@
       .status { padding: 6px 12px; min-height: 28px; color: #b9cccc; font-size: 11px;
         border-bottom: 1px solid #344a4e; }
       .view { flex: 1; min-height: 0; overflow: auto; }
+      .snapshot-view { flex: 1; min-height: 0; overflow: auto; padding: 14px;
+        color: #e8eeee; font-size: 13px; line-height: 1.5; }
+      .snapshot-view[hidden] { display: none; }
+      .snapshot-view p { margin: 0 0 12px; }
+      .snapshot-view input { display: block; max-width: 100%; margin-bottom: 12px; }
+      .snapshot-view button { padding: 6px 9px; border: 1px solid #547075;
+        border-radius: 5px; color: #effafa; background: #29474b; font-size: 12px; }
+      .snapshot-view button:hover { background: #376168; }
+      .snapshot-error { color: #ffb8a8; }
       .tree { padding: 8px 10px 14px; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
       .node { min-width: 0; }
       .node-row { display: flex; align-items: flex-start; gap: 5px; min-height: 23px; padding: 1px 3px;
@@ -101,10 +110,20 @@
       <div class="tabs" role="tablist" aria-label="Inspector views">
         <button class="tab json-tab" type="button" role="tab" aria-selected="true">JSON</button>
         <button class="tab pinned-tab" type="button" role="tab" aria-selected="false">Pinned<span class="count"></span></button>
+        <button class="tab snapshot-tab" type="button" role="tab" aria-selected="false">Load snapshot</button>
         <label class="search-wrap"><input class="search" type="search" placeholder="Search keys and values…" aria-label="Search JSON"></label>
       </div>
       <div class="status" role="status"></div>
       <div class="view"></div>
+      <div class="snapshot-view" hidden>
+        <p>Choose a snapshot or template JSON file. It stays in this browser and is not uploaded to a server.</p>
+        <p>Open the form builder in development mode before loading. This replaces the current template and may discard unsaved changes.</p>
+        <label for="snapshot-file">Snapshot JSON file</label>
+        <input id="snapshot-file" type="file" accept=".json,application/json">
+        <button class="snapshot-load" type="button">Load into form builder</button>
+        <p class="snapshot-error" role="alert"></p>
+        <p class="snapshot-success" role="status"></p>
+      </div>
     </section>
   `;
 
@@ -117,6 +136,12 @@
   const searchInput = root.querySelector(".search");
   const jsonTab = root.querySelector(".json-tab");
   const pinnedTab = root.querySelector(".pinned-tab");
+  const snapshotTab = root.querySelector(".snapshot-tab");
+  const snapshotView = root.querySelector(".snapshot-view");
+  const snapshotFile = root.querySelector("#snapshot-file");
+  const snapshotLoad = root.querySelector(".snapshot-load");
+  const snapshotError = root.querySelector(".snapshot-error");
+  const snapshotSuccess = root.querySelector(".snapshot-success");
   const searchWrap = root.querySelector(".search-wrap");
   const pinCount = root.querySelector(".count");
   let activeTab = "json";
@@ -409,10 +434,61 @@
   function render() {
     jsonTab.setAttribute("aria-selected", String(activeTab === "json"));
     pinnedTab.setAttribute("aria-selected", String(activeTab === "pinned"));
+    snapshotTab.setAttribute("aria-selected", String(activeTab === "snapshot"));
     searchWrap.hidden = activeTab !== "json";
+    view.hidden = activeTab === "snapshot";
+    snapshotView.hidden = activeTab !== "snapshot";
     pinCount.textContent = pinnedPaths.size ? ` ${pinnedPaths.size}` : "";
     if (activeTab === "json") renderTree();
-    else renderPinned();
+    else if (activeTab === "pinned") renderPinned();
+  }
+
+  function setBuilderTemplate(template) {
+    return new Promise((resolve, reject) => {
+      const id = crypto.randomUUID();
+      const timeout = window.setTimeout(() => {
+        document.removeEventListener("gc-forms-inspector-load-result", onResult);
+        reject(new Error("The form builder did not respond."));
+      }, 5000);
+      function onResult(event) {
+        const result = JSON.parse(event.detail);
+        if (result.id !== id) return;
+        window.clearTimeout(timeout);
+        document.removeEventListener("gc-forms-inspector-load-result", onResult);
+        if ("error" in result) reject(new Error(result.error));
+        else resolve();
+      }
+      document.addEventListener("gc-forms-inspector-load-result", onResult);
+      document.dispatchEvent(new CustomEvent("gc-forms-inspector-load-template", {
+        detail: JSON.stringify({ id, template }),
+      }));
+    });
+  }
+
+  async function loadSnapshot() {
+    snapshotError.textContent = "";
+    snapshotSuccess.textContent = "";
+    const file = snapshotFile.files?.[0];
+    if (!file) {
+      snapshotError.textContent = "Choose a JSON file first.";
+      return;
+    }
+
+    snapshotLoad.disabled = true;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const template = parsed?.template ?? parsed;
+      if (!template || typeof template !== "object" || Array.isArray(template) ||
+          !Array.isArray(template.elements) || !Array.isArray(template.layout)) {
+        throw new Error("The file must contain a form template with elements and layout arrays.");
+      }
+      await setBuilderTemplate(JSON.stringify(template));
+      snapshotSuccess.textContent = "Template loaded into the form builder.";
+    } catch (error) {
+      snapshotError.textContent = `Could not load snapshot: ${error.message}`;
+    } finally {
+      snapshotLoad.disabled = false;
+    }
   }
 
   function showPinnedPath(path) {
@@ -500,4 +576,10 @@
   searchInput.addEventListener("input", render);
   jsonTab.addEventListener("click", () => { activeTab = "json"; render(); });
   pinnedTab.addEventListener("click", () => { activeTab = "pinned"; render(); });
+  snapshotTab.addEventListener("click", () => { activeTab = "snapshot"; render(); });
+  snapshotFile.addEventListener("change", () => {
+    snapshotError.textContent = "";
+    snapshotSuccess.textContent = "";
+  });
+  snapshotLoad.addEventListener("click", loadSnapshot);
 })();

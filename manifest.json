@@ -9,6 +9,19 @@
       "matches": [
         "https://forms-formulaires.alpha.canada.ca/*",
         "https://forms-formulaires.canada.ca/*",
+        "https://forms-staging.cdssandbox.xyz/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["src/builder-bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://forms-formulaires.alpha.canada.ca/*",
+        "https://forms-formulaires.canada.ca/*",
+        "https://forms-staging.cdssandbox.xyz/*",
         "http://localhost/*",
         "http://127.0.0.1/*"
       ],
